@@ -19,7 +19,12 @@ app = FastAPI(
         "Backend API for CANARY, a behavior-based "
         "file monitoring and early-warning prototype."
     ),
-    version="2.0.0"
+    version="2.0.0",
+    telemetry={
+        "tracing": False,
+        "metrics": False,
+        "logs": False
+    }
 )
 # Initialize database when the API application starts
 initialize_database()
