@@ -1,5 +1,5 @@
 
-
+from database import initialize_database
 from pathlib import Path
 from datetime import datetime
 from typing import Optional
@@ -21,7 +21,8 @@ app = FastAPI(
     ),
     version="2.0.0"
 )
-
+# Initialize database when the API application starts
+initialize_database()
 
 # ------------------------------------------
 # 2. Database configuration

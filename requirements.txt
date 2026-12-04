@@ -1,0 +1,10 @@
+fastapi==0.143.0
+uvicorn==0.54.0
+pydantic==2.14.1
+pandas==3.0.6
+streamlit==1.65.0
+watchdog==6.0.0
+requests==2.34.2
+joblib==1.6.0
+scikit-learn==1.9.1
+numpy==2.5.4

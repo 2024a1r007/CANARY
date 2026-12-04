@@ -51,14 +51,16 @@ st.set_page_config(
 st.title("🛡️ CANARY Security Dashboard")
 
 st.caption(
-    "Behavior-based file monitoring and ransomware early-warning prototype."
+    "Behaviour-based file monitoring and ransomware early-warning prototype."
 )
 
 if st.button("🔄 Refresh Dashboard"):
     st.rerun()
 
 
+# ==================================================
 # LOAD EVENTS
+# ==================================================
 
 try:
     events = load_events()
@@ -119,7 +121,6 @@ st.bar_chart(
     width="stretch"
 )
 
-
 st.divider()
 
 
@@ -172,7 +173,6 @@ else:
         hide_index=True
     )
 
-
 st.divider()
 
 
@@ -183,19 +183,25 @@ st.divider()
 st.header("3. Machine Learning Evaluation")
 
 st.write(
-    "CANARY evaluates two machine learning models using a "
-    "synthetic test dataset."
+    "CANARY combines two machine learning models: "
+    "Isolation Forest and Behavioural Random Forest."
+)
+
+st.info(
+    "The following evaluation results are based on synthetic "
+    "test data, not real-world ransomware samples."
 )
 
 
-# --------------------------------------------------
-# ISOLATION FOREST
-# --------------------------------------------------
+# ==================================================
+# MODEL 1: ISOLATION FOREST
+# ==================================================
 
 st.subheader("1. Isolation Forest")
 
 st.caption(
-    "Anomaly detection model that identifies unusual file activity."
+    "Unsupervised anomaly detection model that identifies "
+    "unusual file activity."
 )
 
 col1, col2, col3, col4, col5 = st.columns(5)
@@ -232,56 +238,49 @@ col2.metric("Average Time Per Record", "0.0634 ms")
 st.divider()
 
 
-# --------------------------------------------------
-# DECOY-AWARE RANDOM FOREST
-# --------------------------------------------------
+# ==================================================
+# MODEL 2: BEHAVIOURAL RANDOM FOREST
+# ==================================================
 
-st.subheader("2. Decoy-Aware Random Forest")
+st.subheader("2. Behavioural Random Forest")
 
 st.caption(
-    "Supervised classification model that uses file activity "
-    "features and the decoy-trigger indicator."
+    "Supervised classification model that analyses file activity "
+    "patterns and classifies behaviour as normal or suspicious."
 )
 
-col1, col2, col3, col4, col5 = st.columns(5)
+st.write("Features analysed by the model:")
 
-col1.metric("Accuracy", "92.0%")
-col2.metric("Precision", "83.0%")
-col3.metric("Recall", "78.0%")
-col4.metric("F1-Score", "0.804")
-col5.metric("False Positive Rate", "4.0%")
-
-
-st.write("Random Forest Confusion Matrix")
-
-random_forest_matrix = pd.DataFrame(
-    [
-        [192, 8],
-        [11, 39]
-    ],
-    index=["Actual Normal", "Actual Anomaly"],
-    columns=["Predicted Normal", "Predicted Anomaly"]
+st.markdown(
+    """
+    - Hour of activity
+    - File modifications
+    - File creations
+    - File deletions
+    - File renames
+    - Total file activity
+    - Number of unique files affected
+    - Activity rate
+    """
 )
 
-st.dataframe(
-    random_forest_matrix,
-    width="stretch"
+st.info(
+    "Behavioural Random Forest evaluation metrics will be "
+    "displayed here after its evaluation results are verified."
 )
 
-col1, col2 = st.columns(2)
 
-col1.metric("Batch Prediction Time", "29.418 ms")
-col2.metric("Average Time Per Record", "0.1177 ms")
-
-
-# --------------------------------------------------
+# ==================================================
 # EVALUATION NOTE
-# --------------------------------------------------
+# ==================================================
+
+st.divider()
 
 st.caption(
-    "Evaluation results are based on a synthetic test dataset. "
-    "The models work together with CANARY's rule-based detection "
-    "during live monitoring. Offline evaluation results do not "
-    "guarantee real-world ransomware detection accuracy."
+    "CANARY uses a hybrid detection approach combining "
+    "rule-based detection, Isolation Forest anomaly detection, "
+    "and Behavioural Random Forest classification. "
+    "Synthetic evaluation results do not guarantee "
+    "real-world ransomware detection accuracy."
 )
 

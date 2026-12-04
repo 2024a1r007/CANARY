@@ -1,3 +1,4 @@
+
 import ctypes
 import threading
 import time
@@ -25,17 +26,18 @@ TEST_FOLDER = BASE_DIR / "test_files"
 
 MODEL_FILE = BASE_DIR / "ml" / "canary_model.pkl"
 
-CLASSIFIER_FILE = (
-    BASE_DIR / "ml" / "canary_decoy_classifier.pkl"
-)
-
 BEHAVIOR_MODEL_FILE = (
     BASE_DIR / "ml" / "behavior_model.pkl"
 )
 
 DECOY_NAME = "canary_decoy.txt"
 
-API_URL = "http://127.0.0.1:8000/events"
+import os
+
+API_URL = os.getenv(
+    "CANARY_API_URL",
+    "http://127.0.0.1:8000/events"
+)
 
 TIME_WINDOW_SECONDS = 10
 
@@ -58,17 +60,13 @@ RISK_POINTS = {
 }
 
 
-# Original ML model features.
+# Isolation Forest features.
 
 FEATURE_NAMES = [
     "modifications",
     "renames",
     "deletions",
     "activity_rate"
-]
-
-CLASSIFIER_FEATURE_NAMES = FEATURE_NAMES + [
-    "decoy_triggered"
 ]
 
 
@@ -100,25 +98,12 @@ if not MODEL_FILE.exists():
     )
 
 
-if not CLASSIFIER_FILE.exists():
-
-    raise FileNotFoundError(
-        f"Decoy-Aware Random Forest model not found: "
-        f"{CLASSIFIER_FILE}\n"
-        "Run python ml/train_model.py first."
-    )
-
-
 ml_model = joblib.load(MODEL_FILE)
-
-decoy_classifier = joblib.load(CLASSIFIER_FILE)
 
 print("CANARY Isolation Forest loaded successfully.")
 
-print("CANARY Decoy-Aware Random Forest loaded successfully.")
 
-
-# Behavioural model is loaded separately.
+# Load Behavioural Random Forest.
 
 behavior_model = None
 
@@ -129,7 +114,7 @@ if BEHAVIOR_MODEL_FILE.exists():
     )
 
     print(
-        "CANARY Behavioural ML model loaded successfully."
+        "CANARY Behavioural Random Forest loaded successfully."
     )
 
 else:
@@ -273,7 +258,7 @@ def get_risk_level(
 
 
 # ==========================================================
-# 6. ORIGINAL ML FEATURE EXTRACTION
+# 6. ISOLATION FOREST FEATURE EXTRACTION
 # ==========================================================
 
 def extract_features(now):
@@ -319,28 +304,17 @@ def extract_features(now):
 
 
 # ==========================================================
-# 7. ORIGINAL ISOLATION FOREST + DECOY RANDOM FOREST
+# 7. ISOLATION FOREST ANOMALY DETECTION
 # ==========================================================
 
-def predict_anomaly(features, is_decoy):
+def predict_anomaly(features):
 
     isolation_data = pd.DataFrame(
         [features],
         columns=FEATURE_NAMES
     )
 
-    classifier_features = features + [
-        int(is_decoy)
-    ]
-
-    classifier_data = pd.DataFrame(
-        [classifier_features],
-        columns=CLASSIFIER_FEATURE_NAMES
-    )
-
     start_time = time.perf_counter()
-
-    # Model 1: Isolation Forest
 
     isolation_prediction = ml_model.predict(
         isolation_data
@@ -350,20 +324,11 @@ def predict_anomaly(features, is_decoy):
         isolation_data
     )[0]
 
-    # Model 2: Decoy-Aware Random Forest
-
-    classifier_prediction = decoy_classifier.predict(
-        classifier_data
-    )[0]
-
     detection_time = (
         time.perf_counter() - start_time
     ) * 1000
 
-    if (
-        isolation_prediction == -1
-        or classifier_prediction == 1
-    ):
+    if isolation_prediction == -1:
 
         ml_prediction = "ANOMALY"
 
@@ -371,17 +336,10 @@ def predict_anomaly(features, is_decoy):
 
         ml_prediction = "NORMAL"
 
-    classifier_result = (
-        "ANOMALY"
-        if classifier_prediction == 1
-        else "NORMAL"
-    )
-
     return (
         ml_prediction,
         float(anomaly_score),
-        detection_time,
-        classifier_result
+        detection_time
     )
 
 
@@ -748,7 +706,7 @@ class CanaryHandler(FileSystemEventHandler):
         )
 
         # --------------------------------------------------
-        # ORIGINAL ML MODELS
+        # ISOLATION FOREST
         # --------------------------------------------------
 
         features = extract_features(now)
@@ -758,20 +716,14 @@ class CanaryHandler(FileSystemEventHandler):
             (
                 original_ml_prediction,
                 anomaly_score,
-                original_detection_time,
-                classifier_prediction
-            ) = predict_anomaly(
-                features,
-                is_decoy
-            )
+                original_detection_time
+            ) = predict_anomaly(features)
 
         except Exception as error:
 
-            print(f"ORIGINAL ML ERROR: {error}")
+            print(f"ISOLATION FOREST ERROR: {error}")
 
             original_ml_prediction = "NOT_RUN"
-
-            classifier_prediction = "NOT_RUN"
 
             anomaly_score = None
 
@@ -871,13 +823,8 @@ class CanaryHandler(FileSystemEventHandler):
         print(f"Rule-based risk: {rule_level}")
 
         print(
-            f"Original ML prediction: "
+            f"Isolation Forest prediction: "
             f"{original_ml_prediction}"
-        )
-
-        print(
-            f"Random Forest prediction: "
-            f"{classifier_prediction}"
         )
 
         print(
@@ -909,7 +856,7 @@ class CanaryHandler(FileSystemEventHandler):
         if original_detection_time is not None:
 
             print(
-                f"Original ML detection time: "
+                f"Isolation Forest detection time: "
                 f"{original_detection_time:.4f} ms"
             )
 
@@ -942,7 +889,7 @@ class CanaryHandler(FileSystemEventHandler):
         if original_ml_prediction == "ANOMALY":
 
             print(
-                "ALERT: Original ML models detected "
+                "ALERT: Isolation Forest detected "
                 "anomalous activity."
             )
 
@@ -1081,11 +1028,9 @@ if __name__ == "__main__":
 
     print("- Isolation Forest anomaly detection")
 
-    print("- Decoy-Aware Random Forest classification")
-
     if behavior_model is not None:
 
-        print("- Behavioural ML anomaly detection")
+        print("- Behavioural Random Forest detection")
 
     print("- Hybrid detection")
 
