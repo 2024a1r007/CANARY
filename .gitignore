@@ -17,3 +17,27 @@ venv/
 
 # Generated files
 .DS_Store
+# CANARY runtime data
+data/behavior_events.csv
+data/behavior_features.csv
+
+# Temporary test files
+test_files/behavior_test.txt
+test_files/behaviour_test_*.txt
+test_files/normal_test_*.txt
+test_files/rapid_test_*.txt
+test_files/rename.txt
+test_files/test_ml.txt
+
+# Old backups
+monitor_backup*.py
+*_backup.py
+canary_backup_*.db
+
+# Old folder protection feature (not used in current prototype)
+file_protection.py
+security_lock.py
+security_config.json
+protection_status.json
+protected_test_files/
+

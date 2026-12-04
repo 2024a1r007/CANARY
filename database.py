@@ -1,161 +1,65 @@
 
-import requests
-import pandas as pd
-import streamlit as st
+import sqlite3
+from pathlib import Path
 
-API_BASE_URL = "http://127.0.0.1:8000"
-
-st.set_page_config(
-    page_title="CANARY Security Dashboard",
-    page_icon="🛡️",
-    layout="wide"
-)
-
-st.title("🛡️ CANARY Security Dashboard")
-st.caption(
-    "Behavior-based file monitoring and ransomware early-warning prototype"
-)
-
-# Fetch data through FastAPI, not directly from SQLite.
-@st.cache_data(ttl=3)
-def fetch_summary():
-    response = requests.get(
-        f"{API_BASE_URL}/summary",
-        timeout=5
-    )
-    response.raise_for_status()
-    return response.json()
+DATABASE_FILE = Path(__file__).resolve().parent / "canary.db"
 
 
-@st.cache_data(ttl=3)
-def fetch_events(limit):
-    response = requests.get(
-        f"{API_BASE_URL}/events",
-        params={"limit": limit},
-        timeout=5
-    )
-    response.raise_for_status()
-    return response.json()
+def initialize_database():
+    connection = sqlite3.connect(DATABASE_FILE)
 
+    try:
+        cursor = connection.cursor()
 
-# Refresh button
-if st.button("🔄 Refresh dashboard"):
-    st.cache_data.clear()
-
-try:
-    summary = fetch_summary()
-    event_data = fetch_events(500)
-
-except requests.RequestException:
-    st.error(
-        "Cannot connect to the CANARY API. "
-        "Start the backend with: python -m uvicorn api:app --reload"
-    )
-    st.stop()
-
-
-# Overview metrics
-st.subheader("Security Overview")
-
-risk_counts = summary["risk_levels"]
-
-col1, col2, col3, col4 = st.columns(4)
-
-col1.metric("Total Events", summary["total_events"])
-col2.metric("High Risk", risk_counts.get("HIGH", 0))
-col3.metric("Medium Risk", risk_counts.get("MEDIUM", 0))
-col4.metric("Low Risk", risk_counts.get("LOW", 0))
-
-st.divider()
-
-# Recent alerts
-events = event_data["events"]
-df = pd.DataFrame(events)
-
-st.subheader("Recent Alerts")
-
-if df.empty:
-    st.info("No events recorded yet. Start the monitor and modify a test file.")
-
-else:
-    high_risk = df[df["risk_level"] == "HIGH"]
-    decoy_events = df[
-        df["event_type"].str.contains(
-            "decoy", case=False, na=False
-        )
-    ]
-
-    alert_col1, alert_col2 = st.columns(2)
-
-    with alert_col1:
-        if not high_risk.empty:
-            st.warning(
-                f"{len(high_risk)} stored event(s) have HIGH risk labels. "
-                "Review the event history."
+        # Create the original table if it does not exist.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS security_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_time TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                risk_points INTEGER NOT NULL,
+                total_score INTEGER NOT NULL,
+                risk_level TEXT NOT NULL
             )
-        else:
-            st.success("No HIGH-labelled events in the retrieved records.")
+        """)
 
-    with alert_col2:
-        if not decoy_events.empty:
-            st.error(
-                f"{len(decoy_events)} decoy-related event(s) recorded."
-            )
-        else:
-            st.info("No decoy-related events found in the retrieved records.")
+        # Check which columns already exist.
+        cursor.execute("PRAGMA table_info(security_events)")
+        existing_columns = {
+            column[1] for column in cursor.fetchall()
+        }
 
-    # Risk distribution
-    st.subheader("Risk-Level Distribution")
+        # Add ML and hybrid detection fields safely.
+        new_columns = {
+            "rule_risk_level": "TEXT",
+            "ml_prediction": "TEXT DEFAULT 'NOT_RUN'",
+            "ml_anomaly_score": "REAL",
+            "decoy_triggered": "INTEGER NOT NULL DEFAULT 0",
+            "detection_method": "TEXT DEFAULT 'RULE_BASED'",
+            "detection_time_ms": "REAL"
+        }
 
-    chart_data = (
-        df["risk_level"]
-        .value_counts()
-        .reindex(["LOW", "MEDIUM", "HIGH"], fill_value=0)
-    )
+        for column_name, column_type in new_columns.items():
+            if column_name not in existing_columns:
+                cursor.execute(
+                    f"ALTER TABLE security_events "
+                    f"ADD COLUMN {column_name} {column_type}"
+                )
+                print(f"Added column: {column_name}")
 
-    st.bar_chart(chart_data)
+        connection.commit()
 
-    # Searchable event history
-    st.subheader("Security Event History")
+        print("\nCANARY database initialized successfully.")
+        print(f"Database location: {DATABASE_FILE}")
 
-    search_text = st.text_input(
-        "Search by event, file path, or risk level"
-    )
+        cursor.execute("SELECT COUNT(*) FROM security_events")
+        print(f"Existing events preserved: {cursor.fetchone()[0]}")
 
-    filtered_df = df.copy()
+    finally:
+        connection.close()
 
-    if search_text:
-        search_mask = filtered_df.astype(str).apply(
-            lambda column: column.str.contains(
-                search_text,
-                case=False,
-                na=False
-            )
-        ).any(axis=1)
 
-        filtered_df = filtered_df[search_mask]
-
-    display_columns = [
-        "id",
-        "event_time",
-        "event_type",
-        "file_path",
-        "risk_points",
-        "total_score",
-        "risk_level"
-    ]
-
-    st.dataframe(
-        filtered_df[display_columns],
-        use_container_width=True,
-        hide_index=True
-    )
-
-st.divider()
-
-st.caption(
-    "CANARY is a prototype. Risk labels are heuristic indicators, "
-    "not confirmation of a ransomware infection. "
-    "Dashboard alerts do not automatically block or delete files."
-)
+if __name__ == "__main__":
+    initialize_database()
 

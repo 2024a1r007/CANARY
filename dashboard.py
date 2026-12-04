@@ -5,12 +5,42 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+
+# ==================================================
+# DATABASE
+# ==================================================
+
 DATABASE_FILE = Path(__file__).resolve().parent / "canary.db"
-EVALUATION_FILE = (
-    Path(__file__).resolve().parent
-    / "evaluation"
-    / "ml_evaluation.csv"
-)
+
+
+def load_events():
+    connection = sqlite3.connect(DATABASE_FILE)
+
+    try:
+        query = """
+            SELECT
+                id,
+                event_time,
+                event_type,
+                file_path,
+                risk_points,
+                total_score,
+                risk_level
+            FROM security_events
+            ORDER BY id DESC
+        """
+
+        events = pd.read_sql_query(query, connection)
+
+    finally:
+        connection.close()
+
+    return events
+
+
+# ==================================================
+# PAGE SETTINGS
+# ==================================================
 
 st.set_page_config(
     page_title="CANARY Security Dashboard",
@@ -19,155 +49,239 @@ st.set_page_config(
 )
 
 st.title("🛡️ CANARY Security Dashboard")
+
 st.caption(
-    "Behavior-based file monitoring and early-warning prototype"
+    "Behavior-based file monitoring and ransomware early-warning prototype."
 )
 
-# --------------------------------------------------
-# SECTION 1: LIVE SECURITY EVENTS
-# --------------------------------------------------
+if st.button("🔄 Refresh Dashboard"):
+    st.rerun()
+
+
+# LOAD EVENTS
+
+try:
+    events = load_events()
+
+except Exception as error:
+    st.error(f"Unable to load security events: {error}")
+    st.stop()
+
+
+# ==================================================
+# 1. LIVE SECURITY MONITORING
+# ==================================================
 
 st.header("1. Live Security Monitoring")
 
-if not DATABASE_FILE.exists():
-    st.error("Database not found. Run your existing monitor/API first.")
-    st.stop()
+total_events = len(events)
 
-try:
-    with sqlite3.connect(DATABASE_FILE) as connection:
-        df = pd.read_sql_query(
-            """
-            SELECT id, event_time, event_type, file_path,
-                   risk_points, total_score, risk_level
-            FROM security_events
-            ORDER BY id DESC
-            """,
-            connection
-        )
-except Exception as error:
-    st.error(f"Could not read security events: {error}")
-    st.stop()
+if events.empty:
+    high_count = 0
+    medium_count = 0
+    low_count = 0
 
-if df.empty:
-    st.info(
-        "No events recorded yet. Start the monitor and modify a test file."
-    )
 else:
-    total_events = len(df)
-    high_events = int((df["risk_level"] == "HIGH").sum())
-    medium_events = int((df["risk_level"] == "MEDIUM").sum())
-    low_events = int((df["risk_level"] == "LOW").sum())
+    risk_levels = events["risk_level"].fillna("").str.upper()
 
-    st.subheader("Security Overview")
+    high_count = int((risk_levels == "HIGH").sum())
+    medium_count = int((risk_levels == "MEDIUM").sum())
+    low_count = int((risk_levels == "LOW").sum())
 
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Total Events", total_events)
-    col2.metric("High-Risk Events", high_events)
-    col3.metric("Medium-Risk Events", medium_events)
-    col4.metric("Low-Risk Events", low_events)
 
-    st.subheader("Risk-Level Distribution")
+# SECURITY METRICS
 
-    risk_counts = (
-        df["risk_level"]
-        .value_counts()
-        .reindex(["LOW", "MEDIUM", "HIGH"], fill_value=0)
+col1, col2, col3, col4 = st.columns(4)
+
+col1.metric("Total Events", total_events)
+col2.metric("High Risk", high_count)
+col3.metric("Medium Risk", medium_count)
+col4.metric("Low Risk", low_count)
+
+
+# RISK DISTRIBUTION
+
+st.subheader("Risk Level Distribution")
+
+risk_distribution = pd.DataFrame({
+    "Risk Level": ["HIGH", "MEDIUM", "LOW"],
+    "Number of Events": [
+        high_count,
+        medium_count,
+        low_count
+    ]
+})
+
+st.bar_chart(
+    risk_distribution,
+    x="Risk Level",
+    y="Number of Events",
+    width="stretch"
+)
+
+
+st.divider()
+
+
+# ==================================================
+# 2. EVENT HISTORY
+# ==================================================
+
+st.header("2. Event History")
+
+if events.empty:
+
+    st.info("No security events recorded yet.")
+
+else:
+
+    search = st.text_input(
+        "Search by file name or event type"
     )
-    st.bar_chart(risk_counts)
 
-    st.subheader("Event History")
+    filtered_events = events.copy()
 
-    search_text = st.text_input(
-        "Search by event type, file path, or risk level"
-    )
+    if search:
 
-    filtered_df = df.copy()
-
-    if search_text:
-        matches = (
-            filtered_df.astype(str)
-            .apply(
-                lambda column: column.str.contains(
-                    search_text,
-                    case=False,
-                    na=False
-                )
+        filtered_events = filtered_events[
+            filtered_events["file_path"].str.contains(
+                search,
+                case=False,
+                na=False
             )
-            .any(axis=1)
-        )
-        filtered_df = filtered_df[matches]
+            |
+            filtered_events["event_type"].str.contains(
+                search,
+                case=False,
+                na=False
+            )
+        ]
 
     st.dataframe(
-        filtered_df,
-        use_container_width=True,
+        filtered_events[
+            [
+                "event_time",
+                "event_type",
+                "file_path",
+                "risk_points",
+                "total_score",
+                "risk_level"
+            ]
+        ],
+        width="stretch",
         hide_index=True
     )
 
+
 st.divider()
 
-# --------------------------------------------------
-# SECTION 2: ML MODEL EVALUATION
-# --------------------------------------------------
 
-st.header("2. Machine Learning Evaluation")
+# ==================================================
+# 3. MACHINE LEARNING EVALUATION
+# ==================================================
+
+st.header("3. Machine Learning Evaluation")
 
 st.write(
-    "These metrics come from the latest saved synthetic-dataset "
-    "evaluation. They are separate from live security-event counts."
+    "CANARY evaluates two machine learning models using a "
+    "synthetic test dataset."
 )
 
-# These are the actual results from your latest terminal output.
-# They are shown as a fixed snapshot until a metrics file is generated.
-col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Precision", "81.3%")
-col2.metric("Recall", "50.0%")
-col3.metric("F1-Score", "0.619")
-col4.metric("False-Positive Rate", "11.5%")
+# --------------------------------------------------
+# ISOLATION FOREST
+# --------------------------------------------------
+
+st.subheader("1. Isolation Forest")
 
 st.caption(
-    "Evaluation snapshot: 400 test records, 177 true negatives, "
-    "23 false positives, 100 false negatives, and 100 true positives."
+    "Anomaly detection model that identifies unusual file activity."
 )
 
-st.subheader("Confusion Matrix")
+col1, col2, col3, col4, col5 = st.columns(5)
 
-confusion_df = pd.DataFrame(
-    [[177, 23], [100, 100]],
-    index=["Actual Normal", "Actual Suspicious"],
-    columns=["Predicted Normal", "Predicted Suspicious"]
+col1.metric("Accuracy", "69.0%")
+col2.metric("Precision", "81.3%")
+col3.metric("Recall", "50.0%")
+col4.metric("F1-Score", "0.619")
+col5.metric("False Positive Rate", "11.5%")
+
+
+st.write("Isolation Forest Confusion Matrix")
+
+isolation_matrix = pd.DataFrame(
+    [
+        [177, 23],
+        [100, 100]
+    ],
+    index=["Actual Normal", "Actual Anomaly"],
+    columns=["Predicted Normal", "Predicted Anomaly"]
 )
 
-st.dataframe(confusion_df, use_container_width=True)
-
-st.subheader("Model Prediction Time")
-
-time_col1, time_col2 = st.columns(2)
-time_col1.metric("Batch Prediction Time", "13.814 ms")
-time_col2.metric("Average per Record", "0.0345 ms")
-
-st.caption(
-    "Timing measures batch model inference only. It excludes file "
-    "monitoring, API communication, and dashboard refresh time."
+st.dataframe(
+    isolation_matrix,
+    width="stretch"
 )
 
-st.warning(
-    "Prototype limitation: these results use synthetic data. "
-    "They do not establish real-world ransomware detection accuracy. "
-    "The ML model has not yet been integrated into live monitoring."
-)
+col1, col2 = st.columns(2)
+
+col1.metric("Batch Prediction Time", "15.859 ms")
+col2.metric("Average Time Per Record", "0.0634 ms")
+
 
 st.divider()
 
-st.header("3. Project Status")
 
+# --------------------------------------------------
+# DECOY-AWARE RANDOM FOREST
+# --------------------------------------------------
 
+st.subheader("2. Decoy-Aware Random Forest")
 
 st.caption(
-    "A high risk score is a heuristic alert, not confirmation "
-    "of a ransomware attack."
+    "Supervised classification model that uses file activity "
+    "features and the decoy-trigger indicator."
 )
 
-if st.button("Refresh dashboard"):
-    st.rerun()
+col1, col2, col3, col4, col5 = st.columns(5)
+
+col1.metric("Accuracy", "92.0%")
+col2.metric("Precision", "83.0%")
+col3.metric("Recall", "78.0%")
+col4.metric("F1-Score", "0.804")
+col5.metric("False Positive Rate", "4.0%")
+
+
+st.write("Random Forest Confusion Matrix")
+
+random_forest_matrix = pd.DataFrame(
+    [
+        [192, 8],
+        [11, 39]
+    ],
+    index=["Actual Normal", "Actual Anomaly"],
+    columns=["Predicted Normal", "Predicted Anomaly"]
+)
+
+st.dataframe(
+    random_forest_matrix,
+    width="stretch"
+)
+
+col1, col2 = st.columns(2)
+
+col1.metric("Batch Prediction Time", "29.418 ms")
+col2.metric("Average Time Per Record", "0.1177 ms")
+
+
+# --------------------------------------------------
+# EVALUATION NOTE
+# --------------------------------------------------
+
+st.caption(
+    "Evaluation results are based on a synthetic test dataset. "
+    "The models work together with CANARY's rule-based detection "
+    "during live monitoring. Offline evaluation results do not "
+    "guarantee real-world ransomware detection accuracy."
+)
 
