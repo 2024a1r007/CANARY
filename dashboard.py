@@ -464,7 +464,7 @@ st.markdown(
 
 st.success(
     "CANARY combines rule-based detection and machine learning "
-    to provide an early warning of potentially suspicious file activity."
+    "to provide an early warning of potentially suspicious file activity."
 )
 
 
