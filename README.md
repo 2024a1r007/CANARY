@@ -1,553 +1,211 @@
 ﻿# 🛡️ CANARY – Behaviour-Based Ransomware Early-Warning System
 
+## 1. Project Overview
 
+CANARY is a Python-based cybersecurity prototype designed to monitor file-system activity and identify potentially suspicious behaviour associated with ransomware.
 
-CANARY is an academic cybersecurity prototype that monitors file-system activity to identify potentially suspicious behaviour and generate early-warning alerts.
+It combines rule-based detection and machine learning techniques to analyse file activity, identify unusual behaviour, and generate early-warning alerts through a security dashboard.
 
+## 2. Key Features
 
+- Real-time file activity monitoring using Python Watchdog.
+- Behaviour-based risk scoring using a rolling time window.
+- Decoy-file monitoring and alert generation.
+- Isolation Forest-based anomaly detection.
+- Behavioural Random Forest classification.
+- Hybrid detection combining rule-based and ML predictions.
+- FastAPI backend for event communication.
+- SQLite database for storing security events.
+- Streamlit dashboard for security monitoring and event history.
+- Machine learning evaluation using synthetic datasets.
 
-It combines rule-based detection, decoy-file monitoring, and Machine Learning (ML) to identify unusual file-activity patterns.
+## 3. Detection Components
 
+CANARY currently uses three detection components:
 
+### A. Rule-Based Detection
 
-## 🎯 Project Objectives
+Assigns risk points to file-system activities.
 
+- File modification: +1
+- File rename or move: +2
+- File deletion: +2
+- Decoy-file activity: +5
 
+The system uses accumulated risk scores and activity patterns to determine risk levels: LOW, MEDIUM, and HIGH.
 
-\- Monitor file activity and identify suspicious patterns.
+### B. Isolation Forest
 
-\- Detect interactions with a decoy file.
+An unsupervised machine learning algorithm used to identify unusual file activity.
 
-\- Use ML to distinguish normal activity from unusual activity.
+Input features:
+- Number of modifications
+- Number of renames
+- Number of deletions
+- File activity rate
 
-\- Generate alerts when potentially suspicious behaviour is detected.
+### C. Behavioural Random Forest
 
-\- Store security events and display them through a monitoring dashboard.
+A supervised machine learning model trained using labelled normal and suspicious file activity.
 
+It analyses behavioural features such as:
+- Time-based activity features
+- Number of modifications
+- Number of creations
+- Number of deletions
+- Number of renames
+- Total activity
+- Number of unique files
+- Activity rate
 
+The model helps identify deviations from learned normal and suspicious activity patterns.
 
-## ✨ Key Features
+**Note:** The Decoy-Aware Random Forest model is no longer part of the active monitoring pipeline. Decoy detection is handled by the rule-based component.
 
+## 4. System Architecture
 
+The project consists of the following components:
 
-\- \*\*Real-time file monitoring:\*\* Uses Python Watchdog to monitor file creation, modification, deletion, and rename/move events.
+1. File Monitoring Module – monitors file-system events using Watchdog.
+2. Detection Module – performs rule-based analysis and machine learning predictions.
+3. FastAPI Backend – receives and processes monitoring events.
+4. SQLite Database – stores security event records.
+5. Streamlit Dashboard – displays event history, risk distribution, and ML evaluation information.
 
-\- \*\*Rule-based detection:\*\* Assigns risk points to monitored file activities.
+## 5. Technology Stack
 
-\- \*\*Decoy-file detection:\*\* Generates an alert when the designated decoy file is affected.
-
-\- \*\*Isolation Forest:\*\* Identifies anomalous file-activity patterns.
-
-\- \*\*Decoy-aware Random Forest:\*\* Classifies activity using behavioural features and decoy interaction.
-
-\- \*\*Behavioural ML detection:\*\* Analyses activity volume, file operations, and time-based features to identify unusual patterns.
-
-\- \*\*Hybrid detection:\*\* Combines rule-based and ML predictions.
-
-\- \*\*Windows alerts:\*\* Displays alerts when suspicious activity is detected.
-
-\- \*\*Security dashboard:\*\* Displays live monitoring information, event history, and ML evaluation.
-
-\- \*\*Event storage:\*\* Uses SQLite to preserve detected security events.
-
-
-
-## 🧠 Detection Architecture
-
-
-
-CANARY uses multiple detection approaches:
-
-
-
-### 1. Rule-Based Detection
-
-
-
-File activities receive risk points:
-
-
-
-| Activity | Risk points |
-
-|---|---:|
-
-| File modification | +1 |
-
-| File rename/move | +2 |
-
-| File deletion | +2 |
-
-| Decoy-file interaction | +5 |
-
-
-
-The system evaluates activity within a rolling 10-second window and assigns LOW, MEDIUM, or HIGH risk.
-
-
-
-### 2. Machine Learning Detection
-
-
-
-CANARY integrates three trained ML models:
-
-
-
-| Model | Purpose |
-
+| Component | Technology |
 |---|---|
+| Programming Language | Python |
+| File Monitoring | Watchdog |
+| Backend | FastAPI |
+| Database | SQLite |
+| Dashboard | Streamlit |
+| Data Processing | Pandas, NumPy |
+| Machine Learning | Scikit-learn |
+| Model Storage | Joblib |
+| API Communication | Requests |
+| Version Control | Git and GitHub |
 
-| Isolation Forest | Detects anomalous file activity |
-
-| Decoy-Aware Random Forest | Classifies suspicious activity using decoy-related features |
-
-| Behavioural Random Forest | Identifies unusual file-activity patterns |
-
-
-
-### 3. Behavioural Analysis
-
-
-
-The behavioural model considers features such as:
-
-
-
-\- Number of file modifications
-
-\- Number of file creations
-
-\- Number of file deletions
-
-\- Number of file renames
-
-\- Total file activity
-
-\- Number of unique files
-
-\- Activity rate
-
-\- Time-based features
-
-
-
-The model predicts whether the observed activity resembles normal or suspicious behaviour.
-
-
-
-### 4. Hybrid Detection and Alerts
-
-
-
-The monitoring system combines rule-based results and ML predictions to determine the final risk level.
-
-
-
-When suspicious activity is identified, CANARY generates a Windows alert and records the event through its backend API.
-
-
-
-## 🏗️ System Architecture
-
-
+## 6. Project Structure
 
 ```text
-
-&#x20;            File System Activity
-
-&#x20;                     |
-
-&#x20;                     v
-
-&#x20;            Watchdog Monitoring
-
-&#x20;                     |
-
-&#x20;                     v
-
-&#x20;             Feature Extraction
-
-&#x20;                     |
-
-&#x20;         +-----------+-----------+
-
-&#x20;         |           |           |
-
-&#x20;         v           v           v
-
-&#x20;      Rule-Based  Isolation   Decoy-Aware
-
-&#x20;      Detection   Forest      Random Forest
-
-&#x20;         |           |           |
-
-&#x20;         |           +-----------+
-
-&#x20;         |                       |
-
-&#x20;         |               Behavioural ML
-
-&#x20;         |                       |
-
-&#x20;         +-----------+-----------+
-
-&#x20;                     |
-
-&#x20;                     v
-
-&#x20;              Hybrid Detection
-
-&#x20;                     |
-
-&#x20;                     v
-
-&#x20;              Risk Assessment
-
-&#x20;                     |
-
-&#x20;             +-------+-------+
-
-&#x20;             |               |
-
-&#x20;             v               v
-
-&#x20;         Windows Alert    FastAPI
-
-&#x20;                             |
-
-&#x20;                             v
-
-&#x20;                        SQLite Database
-
-&#x20;                             |
-
-&#x20;                             v
-
-&#x20;                      Streamlit Dashboard
-
-```
-
-
-
-## 🛠️ Technology Stack
-
-
-
-| Technology | Usage |
-
-|---|---|
-
-| Python | Main programming language |
-
-| Watchdog | File-system monitoring |
-
-| Scikit-learn | Machine Learning models |
-
-| Pandas and NumPy | Dataset processing and feature preparation |
-
-| FastAPI | Backend API |
-
-| SQLite | Security event storage |
-
-| Streamlit | Monitoring dashboard |
-
-| Joblib | Saving and loading trained ML models |
-
-
-
-## 📁 Project Structure
-
-
-
-```text
-
 CANARY/
-
 │
-
 ├── data/
-
-│   ├── canary\_dataset.csv
-
-│   ├── behavior\_training\_dataset.csv
-
-│   ├── behavior\_collector.py
-
-│   ├── build\_behavior\_features.py
-
-│   ├── generate\_dataset.py
-
-│   └── generate\_behavior\_dataset.py
-
-│
-
+├── evaluation/
 ├── ml/
-
-│   ├── canary\_model.pkl
-
-│   ├── canary\_decoy\_classifier.pkl
-
-│   ├── behavior\_model.pkl
-
-│   ├── train\_model.py
-
-│   └── train\_behavior\_model.py
-
+│   ├── behavior_model.pkl
+│   ├── canary_model.pkl
+│   ├── train_behavior_model.py
+│   └── train_model.py
 │
-
-├── test\_files/
-
-│   └── Dummy files used for testing
-
-│
-
+├── test_files/
 ├── api.py
-
-├── database.py
-
 ├── dashboard.py
-
+├── database.py
 ├── monitor.py
-
-├── check\_database.py
-
-└── .gitignore
-
+├── check_database.py
+├── requirements.txt
+└── README.md
 ```
 
+## 7. Running the Project Locally
 
-
-## ⚙️ Installation and Setup
-
-
-
-### 1. Clone the repository
-
-
+### Step 1: Clone the repository
 
 ```bash
-
 git clone https://github.com/2024a1r007/CANARY.git
-
 cd CANARY
-
 ```
 
-
-
-### 2. Create a virtual environment
-
-
+### Step 2: Create a virtual environment
 
 ```bash
-
 python -m venv venv
-
 ```
 
-
-
-Activate it on Windows PowerShell:
-
-
+Activate it on Windows:
 
 ```powershell
-
-.\\venv\\Scripts\\Activate.ps1
-
+.\venv\Scripts\Activate.ps1
 ```
 
-
-
-### 3. Install dependencies
-
-
+### Step 3: Install dependencies
 
 ```bash
-
-pip install fastapi uvicorn streamlit watchdog pandas numpy scikit-learn joblib requests
-
+pip install -r requirements.txt
 ```
 
-
-
-### 4. Initialize the database
-
-
+### Step 4: Start the FastAPI backend
 
 ```bash
-
-python database.py
-
-```
-
-
-
-### 5. Start the FastAPI backend
-
-
-
-Open a separate terminal:
-
-
-
-```bash
-
 uvicorn api:app --reload
-
 ```
 
-
-
-API documentation:
-
-
-
-`http://127.0.0.1:8000/docs`
-
-
-
-### 6. Start the monitoring system
-
-
+### Step 5: Start the file monitor
 
 Open another terminal:
 
-
-
 ```bash
-
 python monitor.py
-
 ```
 
-
-
-The monitoring system will load the trained ML models and begin watching the configured test folder.
-
-
-
-### 7. Start the dashboard
-
-
+### Step 6: Start the dashboard
 
 Open another terminal:
 
-
-
 ```bash
-
 streamlit run dashboard.py
-
 ```
 
+The dashboard can be accessed through the local Streamlit URL displayed in the terminal.
 
+## 8. Machine Learning Evaluation
 
-The dashboard will open in your browser.
+CANARY uses synthetic datasets to evaluate its machine learning models.
 
+The evaluation considers:
+- Accuracy
+- Precision
+- Recall
+- F1-score
+- False Positive Rate
+- Confusion Matrix
 
+The Isolation Forest evaluation currently reports:
 
-## 🧪 Testing
+- Accuracy: 69.0%
+- Precision: 81.3%
+- Recall: 50.0%
+- F1-score: 0.619
+- False Positive Rate: 11.5%
 
+Behavioural Random Forest evaluation results should be added after verification.
 
+These results represent experiments on synthetic data and do not establish real-world ransomware detection performance.
 
-CANARY can be tested using dummy files inside the `test\_files` directory.
+## 9. Limitations
 
+- The prototype has been tested using dummy files and synthetic datasets.
+- Machine learning performance may differ on real-world file activity.
+- Detection alerts do not guarantee prevention of file modification or loss.
+- The system requires further testing under different usage patterns.
+- The current monitoring implementation is a prototype rather than a production-grade endpoint security solution.
 
+## 10. Future Scope
 
-Suggested test scenarios:
+- Improve behavioural profiling and anomaly detection.
+- Evaluate the models using more representative datasets.
+- Reduce false-positive alerts.
+- Improve detection of suspicious activity that does not interact with decoy files.
+- Enhance dashboard reporting and historical analysis.
+- Explore persistent cloud database storage and deployment improvements.
 
+## 11. Conclusion
 
+CANARY demonstrates a hybrid approach to ransomware early warning by combining rule-based detection, anomaly detection, and behavioural machine learning.
 
-1\. \*\*Normal activity:\*\* Create and modify a few dummy files with time intervals.
+By monitoring file activity and analysing behavioural patterns, the prototype aims to identify suspicious activity and provide timely alerts through a centralised security dashboard.
 
-2\. \*\*Rapid activity:\*\* Create or modify multiple dummy files in a short period.
-
-3\. \*\*Decoy interaction:\*\* Modify the designated decoy file.
-
-4\. \*\*Behavioural anomaly:\*\* Generate unusual file-activity patterns without interacting with the decoy.
-
-
-
-Observe the console output, Windows alerts, database records, and dashboard results.
-
-
-
-## 📊 Machine Learning Evaluation
-
-
-
-The following are preliminary evaluation results from synthetic datasets and held-out test samples.
-
-
-
-| Model | Accuracy | Precision | Recall | F1-score |
-
-|---|---:|---:|---:|---:|
-
-| Isolation Forest | 69% | 81.3% | 50% | 0.619 |
-
-| Decoy-Aware Random Forest | 92% | 83% | 78% | 0.804 |
-
-| Behavioural Random Forest | 92.8% | 97.06% | 66% | 0.786 |
-
-
-
-\*\*Important:\*\* These results are based on synthetic datasets. They do not establish real-world detection accuracy. Further testing with representative real-world activity data is required.
-
-
-
-## ⚠️ Limitations
-
-
-
-\- CANARY is an academic prototype, not production-grade endpoint security software.
-
-\- The behavioural model currently uses synthetic training data.
-
-\- File-system monitoring focuses on creation, modification, deletion, and rename/move events; it does not monitor every file-read operation.
-
-\- It does not independently detect network-based data exfiltration.
-
-\- Alerts notify the user but do not automatically block activity, lock folders, or restore modified files.
-
-\- Real-world performance requires further validation and testing.
-
-
-
-## 🚀 Future Scope
-
-
-
-\- Train and evaluate models using representative real-world activity data.
-
-\- Improve behavioural profiling and reduce false positives.
-
-\- Extend monitoring to additional operating-system events.
-
-\- Investigate network activity monitoring as a separate detection capability.
-
-\- Improve detection speed and overall system performance.
-
-
-
-## 🎓 Project Information
-
-
-
-\*\*Project:\*\* CANARY – Behaviour-Based Ransomware Early-Warning System
-
-
-
-\*\*Type:\*\* Academic Cybersecurity Project
-
-
-
-\*\*Repository:\*\* https://github.com/2024a1r007/CANARY
-
-
-
-\*\*Disclaimer:\*\* CANARY is developed for academic learning and controlled testing using dummy files. It should not be treated as a replacement for established endpoint protection or backup solutions.
-
-
+**Project Status:** Academic prototype under development.
